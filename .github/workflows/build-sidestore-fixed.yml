@@ -1,0 +1,66 @@
+name: Build SideStore Fixed IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # GitHub-hosted macOS runner; all Xcode/iOS compilation happens here.
+    runs-on: macos-26
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout SideStore and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Show build environment
+        run: |
+          sw_vers
+          xcode-select -p
+          xcodebuild -version
+          swift --version
+
+      - name: Apply SideSign GrandSlam fix (PR #13)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d Dependencies/SideSign
+          git -C Dependencies/SideSign fetch \
+            https://github.com/SideStore/SideSign.git \
+            refs/pull/13/head
+          git -C Dependencies/SideSign checkout --detach FETCH_HEAD
+          echo "SideSign commit:"
+          git -C Dependencies/SideSign log -1 --oneline
+          ACTUAL="$(git -C Dependencies/SideSign rev-parse --short HEAD)"
+          echo "Using SideSign revision: ${ACTUAL}"
+
+      - name: Install CocoaPods
+        run: |
+          brew install cocoapods
+          pod --version
+
+      - name: Install project dependencies
+        run: pod install
+
+      - name: Build, fakesign and package IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          make build fakesign ipa
+          test -s SideStore.ipa
+          unzip -t SideStore.ipa
+          unzip -l SideStore.ipa | grep -E 'Payload/[^/]+\\.app/'
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SideStore-Fixed-IPA
+          path: SideStore.ipa
+          if-no-files-found: error
+          retention-days: 14
