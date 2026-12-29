@@ -8,9 +8,8 @@ permissions:
 
 jobs:
   build:
-    # GitHub-hosted macOS runner; all Xcode/iOS compilation happens here.
-    runs-on: macos-26-intel
-    timeout-minutes: 90
+    runs-on: macos-26
+    timeout-minutes: 180
 
     steps:
       - name: Checkout SideStore and submodules
@@ -20,11 +19,15 @@ jobs:
           fetch-depth: 0
 
       - name: Show build environment
+        shell: bash
         run: |
+          set -euo pipefail
           sw_vers
+          uname -m
           xcode-select -p
           xcodebuild -version
           swift --version
+          echo "PATH=$PATH"
 
       - name: Apply SideSign GrandSlam fix (PR #13)
         shell: bash
@@ -35,27 +38,39 @@ jobs:
             https://github.com/SideStore/SideSign.git \
             refs/pull/13/head
           git -C Dependencies/SideSign checkout --detach FETCH_HEAD
-          echo "SideSign commit:"
           git -C Dependencies/SideSign log -1 --oneline
           ACTUAL="$(git -C Dependencies/SideSign rev-parse --short HEAD)"
           echo "Using SideSign revision: ${ACTUAL}"
 
-      - name: Install CocoaPods
+      - name: Set up CocoaPods
+        shell: bash
         run: |
-          brew install cocoapods
-          pod --version
+          set -euo pipefail
+          echo "Checking existing CocoaPods..."
+          if command -v pod >/dev/null 2>&1; then
+            echo "Using preinstalled CocoaPods: $(command -v pod)"
+            pod --version
+          else
+            echo "CocoaPods not found; installing with Homebrew..."
+            brew --version
+            brew install cocoapods
+            pod --version
+          fi
 
       - name: Install project dependencies
-        run: pod install
+        shell: bash
+        run: |
+          set -euo pipefail
+          time pod install --verbose
 
       - name: Build, fakesign and package IPA
         shell: bash
         run: |
           set -euo pipefail
-          make build fakesign ipa
+          time make build fakesign ipa
           test -s SideStore.ipa
           unzip -t SideStore.ipa
-          unzip -l SideStore.ipa | grep -E 'Payload/[^/]+\\.app/'
+          unzip -l SideStore.ipa | grep -E 'Payload/[^/]+\.app/'
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
