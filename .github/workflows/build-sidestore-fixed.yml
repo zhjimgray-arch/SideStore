@@ -42,37 +42,6 @@ jobs:
           ACTUAL="$(git -C Dependencies/SideSign rev-parse --short HEAD)"
           echo "Using SideSign revision: ${ACTUAL}"
 
-      - name: Set up CocoaPods
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          echo "Architecture:"
-          uname -m
-
-          echo "Xcode:"
-          xcodebuild -version
-
-          echo "Ruby:"
-          ruby --version
-
-          echo "Checking CocoaPods:"
-          if command -v pod >/dev/null 2>&1; then
-            echo "Using preinstalled CocoaPods:"
-            pod --version
-          else
-            echo "CocoaPods not found. Installing with RubyGems:"
-            gem install cocoapods --no-document
-          fi
-
-          echo "CocoaPods version:"
-          pod --version
-      - name: Install project dependencies
-        shell: bash
-        run: |
-          set -euo pipefail
-          time pod install --verbose
-
       - name: Build, fakesign and package IPA
         shell: bash
         run: |
