@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 180
 
     steps:
@@ -46,15 +46,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "Checking existing CocoaPods..."
+
+          echo "Architecture:"
+          uname -m
+
+          echo "Xcode:"
+          xcodebuild -version
+
+          echo "Checking CocoaPods:"
           if command -v pod >/dev/null 2>&1; then
-            echo "Using preinstalled CocoaPods: $(command -v pod)"
+            echo "Using preinstalled CocoaPods:"
             pod --version
           else
-            echo "CocoaPods not found; installing with Homebrew..."
-            brew --version
-            brew install cocoapods
-            pod --version
+            echo "CocoaPods is missing"
+            exit 1
           fi
 
       - name: Install project dependencies
