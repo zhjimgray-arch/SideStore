@@ -42,6 +42,12 @@ jobs:
           ACTUAL="$(git -C Dependencies/SideSign rev-parse --short HEAD)"
           echo "Using SideSign revision: ${ACTUAL}"
 
+      - name: Install build dependencies
+        run: |
+          brew install ldid
+          which ldid
+          ldid -h
+
       - name: Build, fakesign and package IPA
         shell: bash
         run: |
